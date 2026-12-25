@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Python bug hunt</title>
+<meta name="claude:search" content="A timed beginner game that teaches people to read Python by spotting bugs instead of typing code. The player clicks the broken line, then picks what is wrong with that line, and sees expected and actual output with a plain-English explanation. A Start button begins the clock, and the final time can be shared as a row of squares, like Wordle. Level 1 has 10 puzzles with 10 variations each, in a light code-editor look with a file sidebar, tab and line numbers, in white, green and black. Also a debugging quiz.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* One light palette on purpose: white, green, black. */
+:root{color-scheme:light;--bg:#fff;--ink:#111;--panel:#fff;--side:#f1f3f1;--soft:#e2e6e2;--dim:#59615b;--green:#0b7a3b;--tint:#dcf3e4;--line:#c6ccc7}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1,h2{font-weight:700;line-height:1.15}h3{font-size:15px;font-weight:700}
+[hidden]{display:none!important}
+button{font:600 15px system-ui,-apple-system,"Segoe UI",sans-serif;min-height:44px;padding:8px 18px;border-radius:5px;border:1px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
+button:hover{background:var(--side)}
+button.go{background:var(--green);color:#fff;border-color:var(--green)}button.go:hover{background:#086030}
+button:disabled,button.go:disabled{background:var(--soft);border-color:var(--soft);color:var(--dim);cursor:default}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+h2:focus{outline:none}
+code,pre,.code,#drawer,.tab{font-family:"JetBrains Mono",Menlo,Consolas,ui-monospace,monospace}
+/* No ligatures: == must look like two signs. */
+code,pre,.code,.tab,#drawer{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+code,pre,.code{font-size:16px}
+.k{color:var(--green);font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;gap:16px;align-items:center;justify-content:space-between;background:#111;color:#fff;padding:9px 16px;font-size:14px}
+header h1{font-size:15px}#where{display:flex;align-items:center;gap:14px}#clock{font:700 20px "JetBrains Mono",Menlo,monospace;font-variant-numeric:tabular-nums}#clock.off{opacity:.6}
+main{display:grid;grid-template-columns:216px minmax(0,1fr)}
+#drawer{background:var(--side);border-right:1px solid var(--line);list-style:none;padding:12px 0;margin:0;font-size:14px;grid-column:1}
+#drawer::before{content:"Level 1";display:block;font:700 13px system-ui,sans-serif;color:var(--dim);padding:0 16px 8px}
+#drawer li{display:flex;align-items:center;gap:8px;height:36px;padding:0 16px;color:var(--dim)}
+#drawer li.now{background:var(--soft);color:var(--ink);font-weight:700;box-shadow:inset 3px 0 var(--green)}
+#drawer li.got{color:var(--ink)}#drawer svg{width:26px;height:26px;margin-left:auto}
+#play,#end,#begin{grid-column:2;grid-row:1}#below{grid-column:1/-1}
+</style>
+<header><h1>Python bug hunt</h1><span id="where">Level 1 <span id="clock" role="timer" aria-label="Time">0:00</span></span></header>
+<main>
+<ol id="drawer" aria-label="Your progress"></ol>
+<style>
+#begin{padding:clamp(26px,5vw,60px) clamp(16px,4vw,44px)}
+#begin h2{font-size:clamp(30px,5vw,46px)}#begin ul{padding-left:20px;margin:16px 0 0;max-width:56ch;font-size:17px}#begin li{margin-bottom:8px}
+#bugs{display:flex;gap:10px;margin:0 0 18px -6px}#bugs svg{width:clamp(56px,12vw,96px);height:auto}
+#start{font-size:19px;min-height:56px;padding:12px 44px}
+#play{display:flex;flex-direction:column;min-height:min(680px,calc(100vh - 42px))}
+.bar0{background:var(--soft);display:flex;padding:7px 0 0 10px}
+.tab{background:#fff;border-radius:7px 7px 0 0;padding:8px 20px;font-size:14px;box-shadow:inset 0 2px var(--green)}
+#pad{padding:22px clamp(16px,3vw,34px) 28px;flex:1}
+.top{display:flex;flex-wrap:wrap;gap:0 18px;background:var(--green);color:#fff;font-size:13px;padding:5px 16px}
+.top strong{font-weight:600}
+#goal{font-size:clamp(19px,2.4vw,24px);margin:0 0 18px;max-width:36em;line-height:1.3}
+.cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px}
+fieldset{border:0;margin:0;padding:0}legend{font-weight:700;font-size:15px;padding:0;margin-bottom:8px}
+label{display:flex;align-items:center;min-height:44px;cursor:pointer;position:relative}
+input[type=radio]{position:absolute;opacity:0}
+.code{border:1px solid var(--line);overflow-x:auto}
+.code label{padding:0 14px 0 0;white-space:pre;width:max-content;min-width:100%}
+.code .n{align-self:stretch;display:grid;place-items:center end;color:var(--dim);background:var(--side);font-size:14px;user-select:none;width:46px;padding-right:12px;margin-right:14px;flex:none}
+.code i{font-style:normal;color:#8b948d}
+label:hover{background:var(--side)}
+label:has(:checked){background:var(--tint);box-shadow:inset 3px 0 var(--green)}
+label:has(:checked) .n{background:none;color:var(--ink);font-weight:700}
+label:has(:focus-visible){outline:2px solid var(--green);outline-offset:-2px}
+#opts{border:1px solid var(--line);border-radius:6px;box-shadow:0 5px 16px #0002;overflow:hidden}
+#reasons label{padding:8px 16px;line-height:1.3}#reasons label+label{border-top:1px solid var(--soft)}
+label.right{background:var(--tint)!important;box-shadow:inset 3px 0 var(--green)}
+label.wrong{background:var(--soft)!important;box-shadow:inset 3px 0 var(--ink)}
+label.right .n,label.wrong .n{background:none}
+label em{font:700 13px system-ui,sans-serif;margin-left:auto;padding-left:16px;white-space:nowrap}label.right em{color:var(--green)}
+.done label,label:has(:disabled){cursor:default}#wait{color:var(--dim);border:1px dashed var(--line);border-radius:6px;padding:14px 16px}.q{flex:none;width:26px;height:26px;border:1px solid var(--ink);border-radius:4px;display:grid;place-items:center;font-size:14px;font-weight:700;margin-right:12px;background:#fff;color:#111}label:has(:checked) .q{background:var(--green);border-color:var(--green);color:#fff}#res code{font-size:15px;font-weight:700}#opts code{font-size:15px;font-weight:700}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}#need{font-size:15px;color:var(--dim)}
+@media(max-width:1080px){
+main{grid-template-columns:minmax(0,1fr)}#play,#end,#begin{grid-column:1;grid-row:auto}
+#drawer{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));padding:0;border:0;border-bottom:1px solid var(--line)}#drawer::before,#drawer .fn{display:none}
+#drawer li{justify-content:center;padding:0;height:38px}#drawer li.now{box-shadow:inset 0 -3px var(--green)}#drawer svg{margin:0}
+#play{min-height:0}.code{font-size:15px}.cols{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px}.code .n{width:36px;padding-right:9px;margin-right:10px}}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr);gap:20px}}
+@media(min-width:1081px){#drawer .sn{display:none}}
+@media(max-width:480px){#reasons label{padding-inline:10px}.q{margin-right:9px}#reasons em{padding-left:8px}#reasons label>span:last-of-type{flex:1}.code{font-size:14px}.code .n{width:34px;padding-right:8px;margin-right:9px}}
+</style>
+<section id="begin">
+<div id="bugs" aria-hidden="true"></div>
+<h2 id="bt" tabindex="-1">Find 10 bugs. Beat the clock.</h2>
+<ul><li>Each puzzle has one wrong line. Find it, then say what's wrong with it.</li><li>Miss one and you get a new puzzle with the same kind of bug. Miss 10 in a row and you start over.</li><li>The clock pauses while you read an explanation.</li></ul>
+<div class="acts"><button class="go" id="start">Start</button></div>
+</section>
+<section id="play" aria-label="Puzzle" hidden>
+<div class="bar0"><span class="tab" id="tab"></span></div>
+<div id="pad">
+<h2 id="goal" tabindex="-1"></h2>
+<form id="f">
+<div class="cols">
+<fieldset id="lines"><legend id="ll">Which line is wrong?</legend><div class="code" id="code"></div></fieldset>
+<fieldset id="reasons"><legend id="wl">What's wrong with it?</legend><p id="wait">Pick the wrong line first. Then choose what's wrong with it, from 1 to 4.</p><div id="opts" hidden></div></fieldset>
+</div>
+<div class="acts" id="ask"><button class="go" id="check" disabled>Check this line</button><span id="need"></span></div>
+</form>
+<style>
+#res{margin-top:24px;padding-top:22px;border-top:1px solid var(--line)}
+#res h2{font-size:26px;margin-bottom:4px}
+.outs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.outs div{padding:12px 16px;background:var(--tint);border-top:3px solid var(--green)}.outs div+div{background:var(--side);border-color:var(--ink)}
+pre{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.err{font-size:14px}
+.outs p{margin-top:8px;font-size:15px}
+#mine{border-left:3px solid var(--ink);background:var(--side);padding:12px 18px;margin:16px 0 18px}
+.write{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px 28px}.write h3{margin-bottom:8px}
+#fixed div{display:flex;align-items:center;min-height:36px;white-space:pre;width:max-content;min-width:100%;padding-right:14px}
+#fixed .on{background:var(--tint);box-shadow:inset 3px 0 var(--green)}#fixed .on .n{background:none}#fixed em{font:700 13px system-ui,sans-serif;color:var(--green);margin-left:auto;padding-left:16px}
+#syn{margin:0;background:var(--side);border:1px solid var(--line);padding:12px 16px;white-space:pre;overflow-x:auto}#sn{margin-top:8px}
+.why{max-width:66ch;margin-top:4px}
+@media(max-width:760px){.write{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.outs{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div id="res" hidden>
+<h2 id="verdict" tabindex="-1"></h2><p id="sub"></p>
+<div id="mine"><h3 id="mh"></h3><p class="why" id="mw"></p></div>
+<h3 id="rh"></h3><p class="why" id="why"></p>
+<div class="outs"><div><h3>It should show</h3><pre id="want"></pre></div><div><h3>It really shows</h3><pre id="got"></pre><pre class="err" id="err"></pre><p id="plain"></p></div></div>
+<div class="write"><div><h3>The correct code</h3><div class="code" id="fixed"></div></div><div><h3>The syntax to remember</h3><pre id="syn"></pre><p id="sn"></p></div></div>
+<div class="acts"><button class="go" id="next"></button></div>
+</div>
+</div>
+<div class="top"><strong id="count"></strong><span id="tries"></span></div>
+</section>
+<style>
+#end{padding:clamp(22px,4vw,44px) clamp(16px,4vw,44px)}
+#end h2{font-size:clamp(27px,4vw,38px)}#end>p{margin-top:8px;max-width:60ch}
+#sprite svg{width:120px;height:120px;display:block;margin:0 0 6px -8px}
+#card{border:1px solid var(--line);border-radius:8px;padding:20px 24px;margin-top:20px;max-width:460px}
+#time{font:700 clamp(52px,10vw,76px)/1 "JetBrains Mono",Menlo,monospace;color:var(--green)}#tl{margin-top:6px}
+#row{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-top:18px}#row i{aspect-ratio:1;background:#111;border-radius:3px}#row .g{background:var(--green)}
+#key{font-size:14px;color:var(--dim);margin-top:8px}#stext{width:100%;margin-top:12px;font:16px/1.5 system-ui,sans-serif;border:1px solid var(--ink);border-radius:5px;padding:10px;color:inherit;background:#fff}
+#kinds{list-style:none;padding:0;margin:14px 0 0}
+#kinds li{display:grid;grid-template-columns:44px minmax(0,1fr) 6.5em;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+#kinds svg{width:44px;height:44px}#kinds b{display:block;font-weight:600}#kinds strong{font-size:15px;text-align:right}
+.bar{height:8px;background:var(--soft);margin-top:6px}.bar i{display:block;height:100%;background:var(--ink)}
+</style>
+<section id="end" hidden><div id="sprite"></div><h2 id="et" tabindex="-1"></h2><p id="ep"></p>
+<div id="card"><p id="time"></p><p id="tl">Your time for Level 1</p><div id="row" role="img"></div><p id="key">Green: first try. Black: took more tries.</p>
+<div class="acts"><button class="go" id="share">Share my result</button><span id="said" role="status"></span></div><textarea id="stext" rows="4" readonly hidden aria-label="Your result, ready to copy"></textarea></div><h3 id="kh" style="margin-top:26px">Misses by type of bug</h3><ul id="kinds"></ul><div class="acts"><button class="go" id="again"></button></div></section>
+<style>
+#below{border-top:1px solid var(--line);padding:6px clamp(16px,3vw,34px) 40px}
+details{margin:8px 0 0}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;color:var(--green);text-decoration:underline;text-underline-offset:4px}
+dl{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:8px 18px;margin:6px 0 14px;max-width:760px}dd{margin:0}
+#levels{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:8px 0 6px;font-size:14px}
+#levels li{padding:5px 11px;border:1px solid var(--line);border-radius:4px;color:var(--dim)}#levels li:first-child{background:#111;color:#fff;border-color:#111;font-weight:600}
+footer{padding-top:14px}
+</style>
+<div id="below">
+<details><summary>New to Python? Check this out</summary><dl>
+<dt><code>print(...)</code></dt><dd>Shows something on the screen.</dd>
+<dt><code>age = 30</code></dt><dd>Stores 30 under the name age.</dd>
+<dt><code>==</code></dt><dd>Asks "are these the same?"</dd>
+<dt><code>"hello"</code></dt><dd>Quotes mark plain text. Names of stored things and numbers have no quotes.</dd>
+<dt><code>if</code> and <code>else</code></dt><dd>Run some lines only when something is true, or other lines when it isn't. Lines that belong to them are pushed in with spaces, drawn here as dots.</dd>
+<dt><code>+ - * //</code></dt><dd>Add, take away, multiply, and divide into whole numbers.</dd>
+<dt><code>&gt; &lt; &gt;= &lt;=</code></dt><dd>Over, under, at least, and at most.</dd></dl></details>
+<footer><h3>Levels (only Level 1 is ready)</h3><ol id="levels"></ol></footer>
+</div>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+{
+const P=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i);
+const KIND={value:'The wrong value',equals:'= and == mixed up',quotes:'Missing quotes',indent:'Bad spacing'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// Only print, if and else are coloured: colouring quoted text would reveal the missing-quote bugs.
+// Leading spaces are drawn as dots, because spacing matters in Python.
+const show=s=>s.replace(/^ */,m=>m?'<i aria-hidden="true">'+'·'.repeat(m.length)+'</i>':'').replace(/(<i[^>]*>.*<\/i>)?([\s\S]*)/,(_,a,b)=>(a||'')+esc(b).replace(/^(print|if|else)\b/,'<b class="k">$1</b>'));
+// Names in `backticks` are shown as code.
+const tick=s=>esc(s).replace(/&#96;|`/g,'`').replace(/`([^`]+)`/g,'<code>$1</code>');
+const legs='<g fill="none" stroke="#111" stroke-width="4" stroke-linecap="round"><path d="M28 42 14 34M26 57H10M29 71 15 82M72 42 86 34M74 57H90M71 71 85 82M43 20Q38 8 30 8M57 20Q62 8 70 8"/></g>';
+const head='<circle cx="50" cy="26" r="13" fill="#111"/><circle cx="45" cy="23" r="3" fill="#fff"/><circle cx="55" cy="23" r="3" fill="#fff"/>';
+const ART={
+value:legs+head+'<ellipse cx="50" cy="60" rx="27" ry="30" fill="#17a354"/><path d="M50 30a27 30 0 0 1 0 60Z" fill="#0b7a3b"/><path d="M50 31v59" stroke="#111" stroke-width="3"/><g fill="#111"><circle cx="37" cy="48" r="5"/><circle cx="35" cy="67" r="6"/><circle cx="64" cy="57" r="6"/><circle cx="60" cy="76" r="4"/></g>',
+equals:legs+head+'<rect x="25" y="34" width="50" height="56" rx="23" fill="#17a354"/><path d="M50 34h2a23 23 0 0 1 23 23v10a23 23 0 0 1-23 23h-2Z" fill="#0b7a3b"/><g fill="#fff"><rect x="33" y="50" width="34" height="8" rx="4"/><rect x="33" y="66" width="34" height="8" rx="4"/></g>',
+quotes:'<path d="M50 50Q26 12 8 26 2 48 26 58 8 66 18 84 36 90 50 62Z" fill="#4cc37d"/><path d="M50 50Q74 12 92 26 98 48 74 58 92 66 82 84 64 90 50 62Z" fill="#17a354"/><g fill="#fff"><path d="M20 32h7v9l-5 7h-4l2-7Z"/><path d="M31 32h7v9l-5 7h-4l2-7Z"/><path d="M63 32h7v9l-5 7h-4l2-7Z"/></g><rect x="45" y="32" width="10" height="50" rx="5" fill="#111"/><path d="M48 34Q44 18 36 14M52 34Q56 18 64 14" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/>',
+indent:'<g stroke="#111" stroke-width="4" stroke-linecap="round"><path d="M18 66v12M34 66v12M50 78v12M66 66v12M82 62v14"/></g><g fill="#4cc37d"><circle cx="18" cy="56" r="14"/><circle cx="50" cy="68" r="14"/></g><g fill="#17a354"><circle cx="34" cy="56" r="14"/><circle cx="66" cy="56" r="14"/></g><circle cx="80" cy="46" r="17" fill="#4cc37d"/><circle cx="76" cy="43" r="3.5" fill="#111"/><circle cx="88" cy="43" r="3.5" fill="#111"/><path d="M76 53q6 5 11 0M73 31 68 18M87 31 92 18" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/>'};
+const bug=k=>`<svg viewBox="0 0 100 100" aria-hidden="true">${ART[k]}</svg>`;
+
+// Game state. Nothing here is saved between visits in version 1.
+let S,seen=[],starts=0;
+const fresh=()=>({p:0,used:[],v:-1,last:0,miss:Array(10).fill(0),screen:'start',ans:null});
+function pick(){            // choose a variation not used yet, new to the player, with the bad line somewhere else
+  const all=P[S.p].vars.map((_,i)=>i).filter(i=>!S.used.includes(i));
+  const best=f=>{const a=pool.filter(f);if(a.length)pool=a};let pool=all;
+  best(i=>!seen.includes(P[S.p].vars[i].id));best(i=>P[S.p].vars[i].line!==S.last);
+  S.v=pool[Math.floor(Math.random()*pool.length)];S.used.push(S.v);S.last=cur().line;seen.push(cur().id);S.ans=null;S.line=0;
+  S.order=[0,1,2,3];for(let i=3;i;i--){const j=Math.floor(Math.random()*(i+1));[S.order[i],S.order[j]]=[S.order[j],S.order[i]]} // reason 0 is the true one
+}
+// The clock: `spent` is banked time in ms; `since` is when it last started, or 0 while paused.
+let spent=0,since=0;
+const total=()=>spent+(since?performance.now()-since:0);
+const mmss=ms=>{const t=Math.floor(ms/1000),h=Math.floor(t/3600),m=Math.floor(t/60)%60,s=String(t%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${s}`:`${m}:${s}`};
+const face=()=>{$('clock').textContent=mmss(total());$('clock').className=since?'':'off'};
+const run=()=>{if(!since)since=performance.now();face()},pause=()=>{spent=total();since=0;face()};
+setInterval(()=>since&&face(),200);
+const cur=()=>P[S.p].vars[S.v];
+function drawer(){$('drawer').innerHTML=P.map((g,i)=>{const got=i<S.p||S.screen==='won'||(i===S.p&&S.ans?.ok);
+  return `<li class="${got?'got':i===S.p&&S.screen!=='start'?'now':''}" aria-label="Puzzle ${i+1}: ${got?'solved':i===S.p&&S.screen!=='start'?'you are here':'to come'}"><span class="fn">puzzle_${i+1}.py</span>${got?bug(g.kind):`<span class="sn">${i+1}</span>`}</li>`}).join('')}
+function draw(focus){
+  const play=S.screen==='play',start=S.screen==='start';$('play').hidden=!play;$('begin').hidden=!start;$('end').hidden=play||start;drawer();
+  if(start){if(focus){$('bt').focus({preventScroll:true});scrollTo(0,0)}return}
+  if(!play)return end(focus);
+  const x=cur(),g=P[S.p],done=S.ans;
+  $('tab').textContent=`puzzle_${S.p+1}.py`;$('count').textContent=`Puzzle ${S.p+1} of 10`;$('tries').textContent=`Try ${S.used.length} of 10 · puzzle ID ${x.id}`;
+  $('goal').textContent=x.goal;
+  $('code').innerHTML=x.code.map((l,i)=>`<label><input type="radio" name="line" value="${i+1}" aria-label="Line ${i+1}: ${/^ /.test(l)?'pushed in, ':''}${esc(l.trim())}"><span class="n">${i+1}</span><span>${show(l)}</span></label>`).join('');
+  $('opts').innerHTML=S.order.map((k,i)=>`<label><input type="radio" name="why" value="${k}"><span class="q">${i+1}</span><span>${tick(x.reasons[k])}</span></label>`).join('');
+  $('f').className='';$('ask').hidden=false;$('res').hidden=true;$('opts').hidden=true;$('wait').hidden=false;$('reasons').hidden=false;$('wl').textContent="What's wrong with it?";
+  if(S.line)found(false);ready();
+  if(done)result(focus);else if(focus)$('goal').focus();
+}
+const val=n=>document.querySelector(`input[name=${n}]:checked`)?.value;
+function mark(name,right,mine){document.querySelectorAll(`#f input[name=${name}]`).forEach(e=>{
+  const v=+e.value,L=e.closest('label');e.checked=false;e.disabled=true;L.querySelector('em')?.remove();
+  if(v===right||v===mine){L.classList.add(v===right?'right':'wrong');L.insertAdjacentHTML('beforeend',`<em>${v===right?(mine===right?'Correct':'The answer'):'Your pick'}</em>`)}})}
+function ready(){const step2=S.line>0;$('check').textContent=step2?'Check this reason':'Check this line';$('check').disabled=!val(step2?'why':'line');$('need').textContent=$('check').disabled?(step2?'Pick 1 to 4.':'Pick a line.'):''}
+// Step 2: the line is right, so ask what is wrong with that exact line.
+function found(focus){mark('line',cur().line,S.line);$('wait').hidden=true;$('opts').hidden=false;$('wl').textContent=`Line ${S.line} is wrong. Pick 1 to 4: what's wrong with it?`;
+  if(focus){document.querySelector('#opts input').focus({preventScroll:true});$('reasons').scrollIntoView({block:'nearest'})}}
+function result(focus){
+  const x=cur(),a=S.ans,left=10-S.used.length,lineOk=a.line===x.line;
+  mark('line',x.line,a.line);if(lineOk)mark('why',0,a.why);
+  $('wait').hidden=true;$('opts').hidden=!lineOk;$('reasons').hidden=!lineOk;$('wl').textContent=`What's wrong with line ${x.line}?`;
+  $('f').className='done';$('ask').hidden=true;$('res').hidden=false;
+  $('verdict').textContent=a.ok?'You found it!':lineOk?'Right line, but not that reason':`Line ${a.line} is fine. The bug is on line ${x.line}.`;
+  $('sub').textContent=a.ok?(S.used.length===1?'Solved on the first try.':`Solved on try ${S.used.length}.`):left?`Read what happened, then try a new one with the same kind of bug. ${left} ${left===1?'try':'tries'} left on this puzzle.`:'That was your last try on this puzzle.';
+  $('want').textContent=x.want;$('got').textContent=x.got||(x.err?'':'(nothing)');$('got').hidden=!x.got&&!!x.err;
+  $('err').textContent=x.err;$('err').hidden=!x.err;$('plain').textContent=x.plain;
+  // Explain the player's own wrong pick first, then the real bug.
+  $('mine').hidden=a.ok;
+  if(!a.ok){$('mh').innerHTML=lineOk?`Why ${S.order.indexOf(a.why)+1} is wrong: "${tick(x.reasons[a.why])}"`:`Why line ${a.line} isn't the bug`;$('mw').innerHTML=tick(lineOk?x.nope[a.why]:x.fine[a.line-1])}
+  $('rh').innerHTML=(a.ok?'Why you\'re right: ':`The real bug, on line ${x.line}: `)+tick(x.reasons[0]);$('why').textContent=x.why;
+  $('fixed').innerHTML=x.code.map((l,i)=>{const on=i+1===x.line;return `<div class="${on?'on':''}"><span class="n">${i+1}</span><span>${show(on?x.fix:l)}</span>${on?'<em>Fixed</em>':''}</div>`}).join('');
+  $('syn').textContent=x.syn[0];$('sn').textContent=x.syn[1];
+  $('next').textContent=a.ok?(S.p===9?'See my score':'Next puzzle'):left?'Try another like this':'Continue';
+  if(focus){$('verdict').focus({preventScroll:true});$('res').scrollIntoView({block:'nearest'})}
+}
+function end(focus){
+  const won=S.screen==='won',first=S.miss.filter((m,i)=>!m&&i<(won?10:S.p)).length,misses=S.miss.reduce((a,b)=>a+b,0);
+  $('sprite').innerHTML=bug(won?'quotes':P[S.p].kind);
+  $('et').textContent=won?(misses?'Level 1 cleared':'Level 1 cleared, no misses'):'10 for 10. Impressive, in a way.';
+  $('ep').textContent=won?`You solved ${first} of 10 puzzles on the first try, with ${misses} ${misses===1?'miss':'misses'} along the way.${starts?` You started over ${starts} ${starts===1?'time':'times'}.`:''}`:`You missed all 10 versions of puzzle ${S.p+1}, so it's back to the start and the clock resets.`;
+  $('card').hidden=!won;$('stext').hidden=true;$('said').textContent='';$('time').textContent=mmss(spent);
+  $('row').innerHTML=S.miss.map(m=>`<i class="${m?'':'g'}"></i>`).join('');$('row').setAttribute('aria-label',`${first} of 10 on the first try`);
+  const m={value:0,equals:0,quotes:0,indent:0};P.forEach((g,i)=>m[g.kind]+=S.miss[i]);const top=Math.max(1,...Object.values(m));
+  $('kinds').innerHTML=Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<li>${bug(k)}<div><b>${KIND[k]}</b><div class="bar"><i style="width:${n/top*100}%"></i></div></div><strong>${n?n+(n===1?' miss':' misses'):'None missed'}</strong></li>`).join('');
+  $('again').textContent=won?'Play Level 1 again':'Start over';
+  if(focus){$('et').focus({preventScroll:true});scrollTo(0,0)}
+}
+$('f').addEventListener('change',ready);
+$('f').addEventListener('submit',e=>{e.preventDefault();if(S.ans)return;
+  if(!S.line){const line=+val('line');if(!line)return;if(line===cur().line){S.line=line;found(true);return ready()}S.ans={line,why:null,ok:false}}
+  else{const w=val('why');if(w===undefined)return;S.ans={line:S.line,why:+w,ok:w==='0'}}
+  pause();if(!S.ans.ok)S.miss[S.p]++;drawer();result(true)});
+$('next').onclick=()=>{
+  if(S.ans.ok){if(S.p===9)S.screen='won';else{S.p++;S.used=[];pick()}}
+  else if(S.used.length===10)S.screen='lost';else pick();
+  draw(true);if(S.screen==='play'){run();scrollTo(0,0)}};
+$('start').onclick=()=>{pick();S.screen='play';spent=0;since=0;run();draw(true);scrollTo(0,0)};
+$('again').onclick=()=>{if(S.screen==='lost')starts++;else starts=0;S=fresh();spent=0;since=0;face();if(seen.length>=100)seen=[];draw(true)};
+
+// Spoiler-free result, like Wordle: no answers, just the time and one square per puzzle.
+const result_text=()=>`Python Bug Hunt, Level 1\n⏱ ${mmss(spent)} | ${S.miss.filter(m=>!m).length}/10 first try\n${S.miss.map(m=>m?'⬛':'🟩').join('')}`;
+$('share').onclick=async()=>{const t=result_text();$('stext').value=t;$('stext').hidden=false;
+  try{await navigator.clipboard.writeText(t);$('said').textContent='Copied. Paste it anywhere.'}catch{$('stext').focus();$('stext').select();$('said').textContent='Copy the text below.'}};
+
+$('levels').innerHTML=Array.from({length:10},(_,i)=>`<li>${i?'Level '+(i+1):'Level 1: first bugs'}</li>`).join('')+'<li>More to come</li>';
+
+// Always start clean: nothing is carried over from an earlier visit or version.
+$('bugs').innerHTML=['value','equals','quotes','indent'].map(bug).join('');
+S=fresh();face();draw();
+}
+</script></body></html>
