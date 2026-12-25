@@ -1,6 +1,6 @@
 # Python Bug Hunt
 
-A daily game that teaches beginners to read Python by finding bugs, not by typing code.
+A daily game where you read short pieces of Python and find the bug. No typing code.
 
 ## [▶ Play now](https://db1111d.github.io/python-bug-hunt/)
 
@@ -54,14 +54,3 @@ Missed a day? The **Archive** link lists every past bug hunt, along with your sc
 - Works on phones, tablets, and computers.
 - No login and nothing to install.
 - Your results are saved only in your own browser.
-
-## Run it on your computer
-
-The game is in the `site` folder. It has to be opened through a small local web server, because double-clicking the file won't load the puzzles. If you have Python installed:
-
-```
-cd site
-python3 -m http.server 8000
-```
-
-Then open <http://localhost:8000> in your browser.
