@@ -2,6 +2,8 @@
 
 A daily game that teaches beginners to read Python by finding bugs, not by typing code.
 
+## [▶ Play now](https://db1111d.github.io/python-bug-hunt/)
+
 No coding background needed. Everything is explained in plain English.
 
 ## How to play
