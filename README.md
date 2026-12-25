@@ -24,12 +24,7 @@ The clock pauses while you read an explanation, so you're never punished for lea
 - Miss all 3 and the game is over.
 - Your first finished game of the day is the one that counts.
 - New bugs arrive at midnight, your local time.
-
-## What you'll practice
-
-The questions start with wrong numbers, missing quotes, `=` vs `==`, and spacing. They build up to mixing text and numbers, edge cases, lists, loops, and functions.
-
-New to Python? The guide at the bottom of the page explains every symbol you'll see.
+- The guide at the bottom of the page explains every symbol you'll see.
 
 ## Share your result
 
